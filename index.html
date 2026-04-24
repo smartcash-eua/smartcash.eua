@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Cash | Official System</title>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        :root { --gold: #ffcc00; --dark: #000c1a; --card: rgba(255, 255, 255, 0.07); --green: #00e676; }
+        body { font-family: 'Poppins', sans-serif; background: radial-gradient(circle, #001f3f, #000814); color: white; margin: 0; overflow-x: hidden; }
+        .container { max-width: 480px; margin: auto; padding: 20px; text-align: center; }
+        .card { background: var(--card); border: 1px solid rgba(255, 204, 0, 0.2); backdrop-filter: blur(15px); padding: 25px; border-radius: 24px; margin-bottom: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+        .hidden { display: none !important; }
+        
+        input { width: 100%; padding: 15px; margin: 10px 0; border-radius: 12px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.3); color: white; font-size: 16px; box-sizing: border-box; }
+        button { width: 100%; padding: 16px; border-radius: 12px; border: none; font-weight: 600; cursor: pointer; transition: 0.3s; margin-top: 10px; font-size: 16px; }
+        
+        .btn-gold { background: linear-gradient(45deg, #ffd700, #ffaa00); color: #000; }
+        .btn-green { background: var(--green); color: #000; }
+        .btn-outline { background: transparent; border: 1.5px solid var(--gold); color: var(--gold); }
+        
+        .saldo-box { display: flex; gap: 10px; margin-bottom: 20px; }
+        .saldo-card { flex: 1; background: rgba(255,255,255,0.05); padding: 15px; border-radius: 18px; border-bottom: 4px solid var(--gold); }
+        .saldo-card small { font-size: 11px; opacity: 0.7; }
+        
+        .pack { background: white; color: #000; padding: 18px; border-radius: 20px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; text-align: left; }
+        .pack b { font-size: 18px; }
+        
+        .chat-box { height: 300px; overflow-y: auto; background: rgba(0,0,0,0.4); border-radius: 15px; padding: 15px; margin-bottom: 15px; display: flex; flex-direction: column; gap: 10px; }
+        .msg { padding: 10px 15px; border-radius: 15px; max-width: 80%; font-size: 14px; line-height: 1.4; }
+        .msg-user { background: var(--gold); color: black; align-self: flex-end; border-bottom-right-radius: 2px; }
+        .msg-adm { background: #333; color: white; align-self: flex-start; border-bottom-left-radius: 2px; }
+        
+        .admin-item { background: white; color: black; padding: 15px; border-radius: 15px; margin-bottom: 12px; text-align: left; border-left: 6px solid var(--gold); }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1 style="color: var(--gold); letter-spacing: 3px;">SMART CASH</h1>
+
+    <div id="tela-auth" class="card">
+        <div id="box-login">
+            <input type="number" id="l-num" placeholder="Número de Telefone">
+            <input type="password" id="l-pass" placeholder="Palavra-passe">
+            <button class="btn-gold" onclick="login()">ENTRAR</button>
+            <p style="font-size:14px">Não tem conta? <b onclick="irParaAuth('box-reg', 'box-login')" style="color:var(--gold); cursor:pointer">Criar Conta</b></p>
+            <div style="opacity:0.05; margin-top:80px; font-size:11px" onclick="abrirAdmin()">Versão 2020</div>
+        </div>
+        <div id="box-reg" class="hidden">
+            <input type="text" id="r-nome" placeholder="Nome Completo">
+            <input type="number" id="r-num" placeholder="Número de Telefone">
+            <input type="password" id="r-pass" placeholder="Palavra-passe">
+            <input type="password" id="r-conf" placeholder="Confirmar Palavra-passe">
+            <button class="btn-gold" onclick="registar()">CRIAR CONTA</button>
+            <p onclick="irParaAuth('box-login', 'box-reg')" style="cursor:pointer">Voltar ao Login</p>
+        </div>
+    </div>
+
+    <div id="tela-moeda" class="card hidden">
+        <h3>Escolha sua Moeda de Operação</h3>
+        <button class="btn-gold" onclick="finalizarMoeda('MZN')">Metical (MZN)</button>
+        <button class="btn-outline" onclick="finalizarMoeda('USDT')" style="margin-top:15px">USDT (BEP20)</button>
+    </div>
+
+    <div id="painel" class="hidden">
+        <div class="saldo-box">
+            <div class="saldo-card"><small>DISPONÍVEL</small><br><b id="u-disp">0</b> <span class="m-txt"></span></div>
+            <div class="saldo-card"><small>SAQUE</small><br><b id="u-saq">0</b> <span class="m-txt"></span></div>
+        </div>
+        
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px">
+            <button class="btn-green" onclick="irPara('tela-deposito')">DEPOSITAR</button>
+            <button class="btn-gold" onclick="irPara('tela-saque')">LEVANTAMENTO</button>
+        </div>
+
+        <div class="card" style="margin-top:15px; border-style:dashed; padding:15px">
+            <small>Ganhe 5% de bónus por cada depósito de convidados!</small>
+            <input type="text" id="link-convite" readonly style="font-size:10px; text-align:center; padding:8px">
+            <button onclick="copiarLink()" class="btn-gold" style="padding:8px; height:auto; margin:0; font-size:12px">Copiar Link</button>
+        </div>
+
+        <h3 align="left">Pacotes de Investimento (5%)</h3>
+        <div id="lista-packs"></div>
+
+        <button class="btn-outline" onclick="abrirSuporte()">SUPORTE ONLINE</button>
+        <button class="btn-outline" onclick="alert('Iniciando Download do APP...')" style="border-color:#fff; color:#fff">⬇️ BAIXAR APP</button>
+    </div>
+
+    <div id="tela-deposito" class="card hidden">
+        <h3>Depositar</h3>
+        <input type="number" id="d-val" placeholder="Valor do depósito">
+        <button class="btn-gold" onclick="prosseguirDep()">PROSSEGUIR</button>
+        <button onclick="irPara('painel')">Voltar</button>
+    </div>
+
+    <div id="tela-pagamento" class="card hidden">
+        <h3>Dados E-mola</h3>
+        <p>Número: <b id="n-copy">868852385</b> <button onclick="copiarTexto('868852385')" style="width:auto; padding:5px; margin:0">Copiar</button></p>
+        <p>Nome: <b>Felismina Macanha</b></p>
+        <small>Carregue o comprovativo:</small>
+        <input type="file" id="d-print">
+        <button class="btn-green" onclick="enviarDep()">CONCLUÍDO</button>
+    </div>
+
+    <div id="tela-saque" class="card hidden">
+        <h3>Solicitar Levantamento</h3>
+        <p><small>Dias de saque: Segunda, Quarta e Sexta</small></p>
+        <input type="number" id="s-val" placeholder="Valor a levantar">
+        <input type="number" id="s-num" placeholder="Número para receber">
+        <button class="btn-gold" onclick="enviarSaque()">SOLICITAR</button>
+        <button onclick="irPara('painel')">Voltar</button>
+    </div>
+
+    <div id="tela-suporte" class="card hidden">
+        <div id="chat-box" class="chat-box"></div>
+        <div style="display:flex; gap:5px">
+            <input type="text" id="msg-input" placeholder="Sua mensagem...">
+            <button class="btn-gold" onclick="enviarMsg()" style="width:80px; margin:0">Ir</button>
+        </div>
+        <button onclick="irPara('painel')">Sair</button>
+    </div>
+
+    <div id="tela-admin" class="hidden">
+        <h2 style="color:var(--gold)">ADMIN DASHBOARD</h2>
+        <div id="adm-content"></div>
+        <button class="btn-gold" onclick="location.reload()">SAIR</button>
+    </div>
+</div>
+
+<script>
+    const firebaseConfig = {
+        apiKey: "AIzaSyDgT7skgenj2-ES4wEiuhSqXRf2gLRktqY",
+        authDomain: "smart-cash-eua-1e698.firebaseapp.com",
+        projectId: "smart-cash-eua-1e698",
+        storageBucket: "smart-cash-eua-1e698.firebasestorage.app",
+        messagingSenderId: "591052731931",
+        appId: "1:591052731931:web:5d4f466a3420f90f10eabe"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+    let user = null;
+
+    function irParaAuth(m, e) { document.getElementById(m).classList.remove('hidden'); document.getElementById(e).classList.add('hidden'); }
+    function irPara(id) { document.querySelectorAll('.container > div').forEach(d => d.classList.add('hidden')); document.getElementById(id).classList.remove('hidden'); }
+
+    async function registar() {
+        const n = document.getElementById('r-nome').value, num = document.getElementById('r-num').value, p = document.getElementById('r-pass').value, c = document.getElementById('r-conf').value;
+        if(p !== c || !p) return alert("As senhas devem ser iguais!");
+        const refUrl = new URLSearchParams(window.location.search).get('ref');
+        user = { nome: n, numero: num, senha: p, ref: refUrl || null };
+        irPara('tela-moeda');
+    }
+
+    async function finalizarMoeda(m) {
+        user.moeda = m;
+        await db.collection("usuarios").doc(user.numero).set({
+            ...user, saldoDisponivel: 0, saldoSaque: 0, pacoteAtivo: 0, ultimaAt: new Date()
+        });
+        alert("Conta criada com sucesso!"); location.reload();
+    }
+
+    async function login() {
+        const n = document.getElementById('l-num').value, p = document.getElementById('l-pass').value;
+        const d = await db.collection("usuarios").doc(n).get();
+        if(d.exists && d.data().senha === p) {
+            user = d.data();
+            entrarNoPainel();
+        } else alert("Número ou senha incorretos!");
+    }
+
+    function entrarNoPainel() {
+        irPara('painel');
+        document.getElementById('link-convite').value = window.location.origin + "?ref=" + user.numero;
+        db.collection("usuarios").doc(user.numero).onSnapshot(doc => {
+            const data = doc.data(); user = data;
+            document.getElementById('u-disp').innerText = data.saldoDisponivel.toFixed(2);
+            document.getElementById('u-saq').innerText = data.saldoSaque.toFixed(2);
+            document.querySelectorAll('.m-txt').forEach(t => t.innerText = data.moeda);
+            verificarRendimento(data);
+        });
+
+        const vPacks = [850, 1500, 2500, 3500, 5000, 10000, 15000, 20000];
+        let h = "";
+        vPacks.forEach(v => {
+            h += `<div class="pack"><div><b>${v} ${user.moeda}</b><br><small>Ganho: ${(v*0.05).toFixed(2)}/dia</small></div>
+            <button onclick="ativarPack(${v})" class="btn-gold" style="width:auto; margin:0; padding:8px 15px">Ativar</button></div>`;
+        });
+        document.getElementById('lista-packs').innerHTML = h;
+    }
+
+    async function verificarRendimento(u) {
+        if(u.pacoteAtivo > 0) {
+            const agora = new Date();
+            const diff = Math.floor((agora - u.ultimaAt.toDate()) / 86400000);
+            if(diff >= 1) {
+                const totalLucro = (u.pacoteAtivo * 0.05) * diff;
+                await db.collection("usuarios").doc(u.numero).update({
+                    saldoSaque: Number(u.saldoSaque) + totalLucro, ultimaAt: agora
+                });
+            }
+        }
+    }
+
+    async function ativarPack(v) {
+        if(user.saldoDisponivel < v) return alert("Saldo insuficiente!");
+        const lucroImediato = v * 0.05; // Primeiro ganho no mesmo instante
+        await db.collection("usuarios").doc(user.numero).update({
+            saldoDisponivel: Number(user.saldoDisponivel) - v,
+            pacoteAtivo: v,
+            saldoSaque: Number(user.saldoSaque) + lucroImediato,
+            ultimaAt: new Date()
+        });
+        alert("Pacote Ativado! O seu primeiro lucro já caiu no saldo de saque.");
+    }
+
+    function prosseguirDep() { if(document.getElementById('d-val').value > 0) irPara('tela-pagamento'); }
+    async function enviarDep() {
+        await db.collection("pedidos").add({
+            user: user.numero, nome: user.nome, valor: document.getElementById('d-val').value, tipo: "DEP", status: "PENDENTE", data: new Date()
+        });
+        alert("Enviado! Aguarde a aprovação do administrador."); irPara('painel');
+    }
+
+    async function enviarSaque() {
+        const v = Number(document.getElementById('s-val').value);
+        const n = document.getElementById('s-num').value;
+        const dia = new Date().getDay(); // 1=Seg, 3=Qua, 5=Sex
+        if(![1,3,5].includes(dia)) return alert("Saques permitidos apenas Segunda, Quarta e Sexta!");
+        if(v > user.saldoSaque) return alert("Valor superior ao saldo de saque!");
+        
+        await db.collection("pedidos").add({
+            user: user.numero, nome: user.nome, valor: v, destino: n, tipo: "SAQUE", status: "PENDENTE", data: new Date()
+        });
+        alert("Pedido de levantamento enviado!"); irPara('painel');
+    }
+
+    function abrirSuporte() {
+        irPara('tela-suporte');
+        db.collection("chat").where("chatId", "==", user.numero).orderBy("data").onSnapshot(snap => {
+            let h = "";
+            snap.forEach(m => h += `<div class="msg ${m.data().de === 'ADM' ? 'msg-adm' : 'msg-user'}">${m.data().texto}</div>`);
+            const box = document.getElementById('chat-box'); box.innerHTML = h; box.scrollTop = box.scrollHeight;
+        });
+    }
+
+    async function enviarMsg() {
+        const t = document.getElementById('msg-input').value; if(!t) return;
+        await db.collection("chat").add({ chatId: user.numero, de: user.nome, texto: t, data: new Date() });
+        document.getElementById('msg-input').value = "";
+    }
+
+    // PAINEL ADMINISTRATIVO
+    function abrirAdmin() {
+        if(prompt("PIN DE ACESSO:") === "2211") {
+            irPara('tela-admin');
+            carregarAdmin();
+        }
+    }
+
+    function carregarAdmin() {
+        db.collection("pedidos").where("status", "==", "PENDENTE").onSnapshot(snap => {
+            let h = "<h3>Transações Pendentes</h3>";
+            snap.forEach(p => {
+                const d = p.data();
+                const btnTexto = d.tipo === "DEP" ? "APROVAR DEPÓSITO" : "MARCAR COMO PAGO";
+                const infoExtra = d.tipo === "SAQUE" ? `<br><b>Enviar para:</b> ${d.destino}` : "";
+                h += `<div class="admin-item">
+                    <b>${d.tipo}</b> - ${d.nome} (${d.user})${infoExtra}<br>
+                    <b>Valor:</b> ${d.valor}<br>
+                    <button onclick="processarAdmin('${p.id}','${d.user}',${d.valor},'${d.tipo}')" class="btn-green">${btnTexto}</button>
+                </div>`;
+            });
+            document.getElementById('adm-content').innerHTML = h || "Nenhum pedido pendente.";
+        });
+    }
+
+    async function processarAdmin(id, uId, v, tipo) {
+        const ref = db.collection("usuarios").doc(uId);
+        const uData = (await ref.get()).data();
+        if(tipo === "DEP") {
+            await ref.update({ saldoDisponivel: Number(uData.saldoDisponivel) + Number(v) });
+            if(uData.ref) {
+                const pRef = db.collection("usuarios").doc(uData.ref);
+                const pData = (await pRef.get()).data();
+                if(pData) await pRef.update({ saldoSaque: Number(pData.saldoSaque) + (v * 0.05) });
+            }
+        } else {
+            await ref.update({ saldoSaque: Number(uData.saldoSaque) - Number(v) });
+        }
+        await db.collection("pedidos").doc(id).update({ status: "OK" });
+        alert("Concluído!");
+    }
+
+    function copiarLink() { const c = document.getElementById('link-convite'); c.select(); navigator.clipboard.writeText(c.value); alert("Link copiado!"); }
+    function copiarTexto(t) { navigator.clipboard.writeText(t); alert("Número copiado!"); }
+</script>
+</body>
+</html>
